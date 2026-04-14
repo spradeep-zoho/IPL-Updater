@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPL 2026 Match Updater</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #222; min-height: 100vh; }
+
+  .header { background: #1a1a2e; color: white; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: #555; color: white; }
+  .badge.connected { background: #16a34a; }
+  .badge.error { background: #dc2626; }
+
+  .setup-bar { background: white; border-bottom: 1px solid #e5e5e5; padding: 12px 1.5rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .setup-bar label { font-size: 12px; color: #666; font-weight: 500; white-space: nowrap; }
+  .setup-bar input { padding: 7px 10px; border: 1px solid #ddd; border-radius: 7px; font-size: 13px; outline: none; }
+  .setup-bar input:focus { border-color: #4f46e5; }
+
+  .btn { padding: 8px 18px; border: none; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-indigo { background: #4f46e5; color: white; }
+  .btn-indigo:hover { background: #4338ca; }
+  .btn-indigo:disabled { background: #a5b4fc; cursor: not-allowed; }
+  .btn-green { background: #16a34a; color: white; }
+  .btn-green:hover { background: #15803d; }
+  .btn-green:disabled { background: #86efac; cursor: not-allowed; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; background: #f3f4f6; color: #444; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; }
+  .btn-sm:hover { background: #e5e7eb; }
+
+  .main { padding: 1.5rem; max-width: 980px; margin: 0 auto; }
+
+  /* Editor */
+  .editor { background: white; border-radius: 12px; border: 1px solid #e5e5e5; padding: 1.5rem; margin-bottom: 1.5rem; display: none; }
+  .editor.visible { display: block; }
+  .editor-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #f0f0f0; }
+  .editor-match { font-size: 20px; font-weight: 700; }
+  .editor-meta { font-size: 12px; color: #888; margin-top: 3px; }
+
+  .status-selector { display: flex; gap: 8px; margin-bottom: 1.25rem; }
+  .status-btn { flex: 1; padding: 10px; border: 1.5px solid #e5e5e5; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; background: white; text-align: center; color: #555; transition: all 0.15s; }
+  .status-btn.active-upcoming { border-color: #4f46e5; background: #e0e7ff; color: #4338ca; }
+  .status-btn.active-live { border-color: #e63946; background: #fee2e2; color: #b91c1c; }
+  .status-btn.active-completed { border-color: #16a34a; background: #dcfce7; color: #166534; }
+
+  .fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 1rem; }
+  .field-group { position: relative; }
+  .field-group label { font-size: 12px; color: #555; font-weight: 500; display: block; margin-bottom: 5px; }
+  .field-group input { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; outline: none; }
+  .field-group input:focus { border-color: #4f46e5; }
+
+  /* Autocomplete dropdown */
+  .autocomplete-list { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ddd; border-top: none; border-radius: 0 0 8px 8px; max-height: 200px; overflow-y: auto; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: none; }
+  .autocomplete-list.open { display: block; }
+  .ac-item { padding: 9px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #f5f5f5; }
+  .ac-item:last-child { border-bottom: none; }
+  .ac-item:hover, .ac-item.highlighted { background: #f5f3ff; }
+  .ac-team { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #e0e7ff; color: #4338ca; }
+  .ac-name { font-size: 13px; color: #222; }
+  .ac-match { color: #4f46e5; font-weight: 500; }
+  .ac-empty { padding: 10px 12px; font-size: 13px; color: #aaa; }
+
+  .save-row { display: flex; align-items: center; gap: 12px; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #f0f0f0; }
+  #saveMsg { font-size: 13px; }
+  .msg-ok { color: #16a34a; }
+  .msg-err { color: #dc2626; }
+
+  /* Match list */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .filter-btn { padding: 5px 14px; border: 1px solid #ddd; border-radius: 20px; font-size: 12px; background: white; cursor: pointer; color: #555; }
+  .filter-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+
+  .match-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+  .match-card { background: white; border-radius: 10px; border: 1.5px solid #e5e5e5; padding: 14px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+  .match-card:hover { border-color: #4f46e5; box-shadow: 0 2px 8px rgba(79,70,229,0.1); }
+  .match-card.selected { border-color: #4f46e5; background: #f5f3ff; }
+  .match-card.is-live { border-color: #e63946; }
+  .match-card.is-completed { border-color: #86efac; background: #f0fdf4; }
+
+  .mc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .mc-num { font-size: 11px; color: #999; }
+  .pill { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .pill-upcoming { background: #e0e7ff; color: #4338ca; }
+  .pill-live { background: #fee2e2; color: #b91c1c; }
+  .pill-completed { background: #dcfce7; color: #166534; }
+  .mc-teams { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .mc-info { font-size: 11px; color: #aaa; }
+  .mc-score { font-size: 11px; color: #4f46e5; margin-top: 4px; }
+  .mc-motm { font-size: 11px; color: #888; }
+
+  .empty-state { text-align: center; padding: 3rem; color: #bbb; font-size: 14px; grid-column: 1/-1; }
+
+  @media (max-width: 600px) {
+    .fields-row { grid-template-columns: 1fr; }
+    .setup-bar input { width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>IPL 2026 — Match Updater</h1>
+  <span class="badge" id="connBadge">NOT CONNECTED</span>
+</div>
+
+<div class="setup-bar">
+  <label>Project ID</label>
+  <input id="projectId" placeholder="your-firebase-project-id" style="width:220px;" />
+  <label>Matches collection</label>
+  <input id="colMatches" value="matches" style="width:100px;" />
+  <label>Squad collection</label>
+  <input id="colSquad" value="Squad" style="width:80px;" />
+  <button class="btn btn-indigo" onclick="loadAll()">Load</button>
+  <span id="loadMsg" style="font-size:12px;color:#888;"></span>
+</div>
+
+<div class="main">
+
+  <!-- Editor -->
+  <div class="editor" id="editor">
+    <div class="editor-header">
+      <div>
+        <div class="editor-match" id="edTitle">—</div>
+        <div class="editor-meta" id="edMeta">—</div>
+      </div>
+      <button class="btn-sm" onclick="closeEditor()">✕ Close</button>
+    </div>
+
+    <p style="font-size:12px;font-weight:500;color:#555;margin-bottom:8px;">Match Status</p>
+    <div class="status-selector" style="margin-bottom:1.25rem;">
+      <div class="status-btn" id="sbUpcoming" onclick="setStatus('UPCOMING')">Upcoming</div>
+      <div class="status-btn" id="sbLive" onclick="setStatus('LIVE')">🔴 Live</div>
+      <div class="status-btn" id="sbCompleted" onclick="setStatus('COMPLETED')">✓ Completed</div>
+    </div>
+
+    <div class="fields-row">
+      <div class="field-group">
+        <label>First Innings Score</label>
+        <input id="fScore" placeholder="e.g. SRH: 220/4 (20 ov)" autocomplete="off" />
+      </div>
+      <div class="field-group" id="motmGroup">
+        <label id="motmLabel">Player of the Match</label>
+        <input id="fMotm" placeholder="Type a name..." autocomplete="off"
+          oninput="onMotmInput(this.value)"
+          onkeydown="onMotmKey(event)"
+          onfocus="onMotmInput(this.value)"
+          onblur="setTimeout(closeAC, 150)" />
+        <div class="autocomplete-list" id="acList"></div>
+      </div>
+    </div>
+
+    <div class="save-row">
+      <button class="btn btn-green" id="saveBtn" onclick="saveMatch()">Save to Firebase</button>
+      <span id="saveMsg"></span>
+    </div>
+  </div>
+
+  <!-- Filter + List -->
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('ALL',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('UPCOMING',this)">Upcoming</button>
+    <button class="filter-btn" onclick="setFilter('LIVE',this)">Live</button>
+    <button class="filter-btn" onclick="setFilter('COMPLETED',this)">Completed</button>
+  </div>
+  <div class="match-grid" id="matchGrid">
+    <div class="empty-state">Enter your Project ID and click Load.</div>
+  </div>
+
+</div>
+
+<script>
+let allMatches = [];
+let squadCache = {};   // { "CSK": ["Ruturaj Gaikwad", ...], ... }
+let activePlayers = []; // players of the two selected teams
+let selectedId = null;
+let currentStatus = 'UPCOMING';
+let activeFilter = 'ALL';
+let acHighlight = -1;
+
+function pid()   { return document.getElementById('projectId').value.trim(); }
+function colM()  { return document.getElementById('colMatches').value.trim() || 'matches'; }
+function colS()  { return document.getElementById('colSquad').value.trim() || 'Squad'; }
+function base(col) { return `https://firestore.googleapis.com/v1/projects/${pid()}/databases/(default)/documents/${col}`; }
+
+/* ── LOAD ── */
+async function loadAll() {
+  if (!pid()) { alert('Enter Project ID'); return; }
+  document.getElementById('loadMsg').textContent = 'Loading...';
+  try {
+    const [mRes, sRes] = await Promise.all([
+      fetch(base(colM()) + '?pageSize=100'),
+      fetch(base(colS()) + '?pageSize=20')
+    ]);
+    if (!mRes.ok) throw new Error('Matches: HTTP ' + mRes.status);
+    if (!sRes.ok) throw new Error('Squad: HTTP ' + sRes.status);
+
+    const mData = await mRes.json();
+    const sData = await sRes.json();
+
+    allMatches = (mData.documents || []).map(parseMatch).sort((a,b) => a.num - b.num);
+
+    // Build squad cache from list (just team names) then fetch each lazily
+    (sData.documents || []).forEach(doc => {
+      const team = doc.name.split('/').pop();
+      const arr = doc.fields?.players?.arrayValue?.values?.map(v => v.stringValue).filter(Boolean) || [];
+      squadCache[team] = arr;
+    });
+
+    document.getElementById('connBadge').textContent = 'CONNECTED';
+    document.getElementById('connBadge').className = 'badge connected';
+    document.getElementById('loadMsg').textContent = `${allMatches.length} matches · ${Object.keys(squadCache).length} teams loaded`;
+    renderList();
+  } catch(e) {
+    document.getElementById('connBadge').textContent = 'ERROR';
+    document.getElementById('connBadge').className = 'badge error';
+    document.getElementById('loadMsg').textContent = '✗ ' + e.message;
+  }
+}
+
+function parseMatch(doc) {
+  const f = doc.fields || {};
+  const id = doc.name.split('/').pop();
+  const num = parseInt(id.replace('match_', '')) || 0;
+  const tsVal = f.matchDate?.timestampValue;
+  return {
+    id, num,
+    team1: f.team1?.stringValue || '',
+    team2: f.team2?.stringValue || '',
+    venue: f.venue?.stringValue || '',
+    status: f.status?.stringValue || 'UPCOMING',
+    actualScore: f.actualScore?.stringValue || String(f.actualScore?.integerValue || ''),
+    actualMotm: f.actualMotm?.stringValue || '',
+    matchDate: tsVal ? new Date(tsVal) : null,
+  };
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  return d.toLocaleDateString('en-IN', { day:'numeric', month:'short' }) + ' · ' +
+         d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+/* ── FILTER + RENDER ── */
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  const grid = document.getElementById('matchGrid');
+  const list = activeFilter === 'ALL' ? allMatches : allMatches.filter(m => m.status === activeFilter);
+  if (!list.length) { grid.innerHTML = '<div class="empty-state">No matches found.</div>'; return; }
+  grid.innerHTML = '';
+  list.forEach(m => {
+    const div = document.createElement('div');
+    const sc = m.status === 'LIVE' ? 'is-live' : m.status === 'COMPLETED' ? 'is-completed' : '';
+    const sel = m.id === selectedId ? 'selected' : '';
+    const pill = m.status === 'LIVE'
+      ? '<span class="pill pill-live">● LIVE</span>'
+      : m.status === 'COMPLETED'
+      ? '<span class="pill pill-completed">✓ DONE</span>'
+      : '<span class="pill pill-upcoming">UPCOMING</span>';
+    div.className = `match-card ${sc} ${sel}`;
+    div.onclick = () => openEditor(m.id);
+    div.innerHTML = `
+      <div class="mc-top"><span class="mc-num">Match ${m.num}</span>${pill}</div>
+      <div class="mc-teams">${m.team1} vs ${m.team2}</div>
+      <div class="mc-info">${m.venue} · ${fmtDate(m.matchDate)}</div>
+      ${m.actualScore ? `<div class="mc-score">${m.actualScore}</div>` : ''}
+      ${m.actualMotm ? `<div class="mc-motm">MOTM: ${m.actualMotm}</div>` : ''}
+    `;
+    grid.appendChild(div);
+  });
+}
+
+/* ── EDITOR ── */
+function openEditor(id) {
+  selectedId = id;
+  const m = allMatches.find(x => x.id === id);
+  if (!m) return;
+
+  // Build active player list from the two teams
+  const t1 = squadCache[m.team1] || [];
+  const t2 = squadCache[m.team2] || [];
+  activePlayers = [
+    ...t1.map(n => ({ name: n, team: m.team1 })),
+    ...t2.map(n => ({ name: n, team: m.team2 }))
+  ];
+
+  document.getElementById('edTitle').textContent = `${m.team1} vs ${m.team2}`;
+  document.getElementById('edMeta').textContent = `Match ${m.num} · ${m.venue} · ${fmtDate(m.matchDate)} · ${activePlayers.length} players loaded`;
+  document.getElementById('fScore').value = m.actualScore || '';
+  document.getElementById('fMotm').value = m.actualMotm || '';
+  document.getElementById('saveMsg').textContent = '';
+  setStatus(m.status || 'UPCOMING');
+  closeAC();
+
+  document.getElementById('editor').classList.add('visible');
+  document.getElementById('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  renderList();
+}
+
+function closeEditor() {
+  selectedId = null;
+  document.getElementById('editor').classList.remove('visible');
+  renderList();
+}
+
+function setStatus(s) {
+  currentStatus = s;
+  document.getElementById('sbUpcoming').className = 'status-btn' + (s === 'UPCOMING' ? ' active-upcoming' : '');
+  document.getElementById('sbLive').className    = 'status-btn' + (s === 'LIVE'     ? ' active-live'     : '');
+  document.getElementById('sbCompleted').className = 'status-btn' + (s === 'COMPLETED' ? ' active-completed' : '');
+}
+
+/* ── AUTOCOMPLETE ── */
+function onMotmInput(val) {
+  acHighlight = -1;
+  const list = document.getElementById('acList');
+  const q = val.trim().toLowerCase();
+
+  if (!q) {
+    // Show all players when field is focused but empty
+    renderAC(activePlayers);
+    return;
+  }
+
+  const filtered = activePlayers.filter(p => p.name.toLowerCase().includes(q));
+  renderAC(filtered);
+}
+
+function renderAC(players) {
+  const list = document.getElementById('acList');
+  list.innerHTML = '';
+  if (!players.length) {
+    list.innerHTML = '<div class="ac-empty">No matching players</div>';
+    list.classList.add('open');
+    return;
+  }
+  players.forEach((p, i) => {
+    const item = document.createElement('div');
+    item.className = 'ac-item';
+    const q = document.getElementById('fMotm').value.trim().toLowerCase();
+    const nameParts = q ? p.name.replace(new RegExp(`(${q})`, 'gi'), '<span class="ac-match">$1</span>') : p.name;
+    item.innerHTML = `<span class="ac-team">${p.team}</span><span class="ac-name">${nameParts}</span>`;
+    item.onmousedown = () => selectPlayer(p.name);
+    list.appendChild(item);
+  });
+  list.classList.add('open');
+}
+
+function selectPlayer(name) {
+  document.getElementById('fMotm').value = name;
+  closeAC();
+}
+
+function closeAC() {
+  document.getElementById('acList').classList.remove('open');
+  acHighlight = -1;
+}
+
+function onMotmKey(e) {
+  const list = document.getElementById('acList');
+  const items = list.querySelectorAll('.ac-item');
+  if (!list.classList.contains('open')) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    acHighlight = Math.min(acHighlight + 1, items.length - 1);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    acHighlight = Math.max(acHighlight - 1, 0);
+  } else if (e.key === 'Enter' && acHighlight >= 0) {
+    e.preventDefault();
+    items[acHighlight].onmousedown();
+    return;
+  } else if (e.key === 'Escape') {
+    closeAC(); return;
+  }
+  items.forEach((it, i) => it.classList.toggle('highlighted', i === acHighlight));
+  if (acHighlight >= 0) items[acHighlight].scrollIntoView({ block: 'nearest' });
+}
+
+/* ── SAVE ── */
+async function saveMatch() {
+  if (!selectedId) return;
+  const score = document.getElementById('fScore').value.trim();
+  const motm  = document.getElementById('fMotm').value.trim();
+  const btn   = document.getElementById('saveBtn');
+  const msg   = document.getElementById('saveMsg');
+  btn.disabled = true;
+  msg.textContent = 'Saving...';
+  msg.className = '';
+
+  const scoreVal = (score !== '' && !isNaN(score))
+    ? { integerValue: String(parseInt(score)) }
+    : { stringValue: score };
+
+  const payload = JSON.stringify({
+    fields: {
+      status:      { stringValue: currentStatus },
+      actualScore: scoreVal,
+      actualMotm:  { stringValue: motm }
+    }
+  });
+
+  const mask = 'updateMask.fieldPaths=status&updateMask.fieldPaths=actualScore&updateMask.fieldPaths=actualMotm';
+  const url  = `${base(colM())}/${selectedId}?${mask}`;
+
+  try {
+    const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'HTTP ' + res.status);
+    }
+    const m = allMatches.find(x => x.id === selectedId);
+    if (m) { m.status = currentStatus; m.actualScore = score; m.actualMotm = motm; }
+    msg.textContent = '✓ Saved!';
+    msg.className = 'msg-ok';
+    renderList();
+  } catch(e) {
+    msg.textContent = '✗ ' + e.message;
+    msg.className = 'msg-err';
+  }
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
